@@ -3,19 +3,33 @@
 
 #include "framework.h"
 #include "mfc_demo.h"
+#include <Richedit.h>
+#include <Commdlg.h>
 
 #define MAX_LOADSTRING 100
 
-// 全局变量:
-HINSTANCE hInst;                                // 当前实例
-WCHAR szTitle[MAX_LOADSTRING];                  // 标题栏文本
-WCHAR szWindowClass[MAX_LOADSTRING];            // 主窗口类名
+HINSTANCE hInst;
+WCHAR szTitle[MAX_LOADSTRING];
+WCHAR szWindowClass[MAX_LOADSTRING];
 
-// 此代码模块中包含的函数的前向声明:
+HWND g_hRichEdit = NULL;
+HWND g_hFontCombo = NULL;
+HWND g_hSizeCombo = NULL;
+HWND g_hColorButton = NULL;
+
 ATOM                MyRegisterClass(HINSTANCE hInstance);
 BOOL                InitInstance(HINSTANCE, int);
 LRESULT CALLBACK    WndProc(HWND, UINT, WPARAM, LPARAM);
 INT_PTR CALLBACK    About(HWND, UINT, WPARAM, LPARAM);
+INT_PTR CALLBACK    WordEditorDlgProc(HWND, UINT, WPARAM, LPARAM);
+
+void InitRichEdit();
+void InitFontCombo(HWND hCombo);
+void InitSizeCombo(HWND hCombo);
+void SetRichEditFont(HWND hRichEdit, LPCWSTR lpszFontName, int nSize, COLORREF crColor);
+void GetCurrentFontInfo(HWND hRichEdit, WCHAR* szFontName, int* pnSize, COLORREF* pcrColor);
+BOOL SaveRichEditToRTF(HWND hRichEdit, LPCWSTR lpszFileName);
+int CALLBACK EnumFontsCallback(ENUMLOGFONTEX* lpelfe, NEWTEXTMETRICEX* lpntme, DWORD FontType, LPARAM lParam);
 
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                      _In_opt_ HINSTANCE hPrevInstance,
@@ -25,131 +39,93 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     UNREFERENCED_PARAMETER(hPrevInstance);
     UNREFERENCED_PARAMETER(lpCmdLine);
 
-    // TODO: 在此处放置代码。
+    InitRichEdit();
 
-    // 初始化全局字符串
     LoadStringW(hInstance, IDS_APP_TITLE, szTitle, MAX_LOADSTRING);
     LoadStringW(hInstance, IDC_MFCDEMO, szWindowClass, MAX_LOADSTRING);
     MyRegisterClass(hInstance);
 
-    // 执行应用程序初始化:
-    if (!InitInstance (hInstance, nCmdShow))
+    if (!InitInstance(hInstance, nCmdShow))
     {
         return FALSE;
     }
 
-    HACCEL hAccelTable = LoadAccelerators(hInstance, MAKEINTRESOURCE(IDC_MFCDEMO));
+    DialogBox(hInstance, MAKEINTRESOURCE(IDD_WORDEDITOR_DIALOG), NULL, WordEditorDlgProc);
 
-    MSG msg;
-
-    // 主消息循环:
-    while (GetMessage(&msg, nullptr, 0, 0))
-    {
-        if (!TranslateAccelerator(msg.hwnd, hAccelTable, &msg))
-        {
-            TranslateMessage(&msg);
-            DispatchMessage(&msg);
-        }
-    }
-
-    return (int) msg.wParam;
+    return (int)0;
 }
 
+void InitRichEdit()
+{
+    LoadLibrary(L"riched20.dll");
+}
 
-
-//
-//  函数: MyRegisterClass()
-//
-//  目标: 注册窗口类。
-//
 ATOM MyRegisterClass(HINSTANCE hInstance)
 {
     WNDCLASSEXW wcex;
 
     wcex.cbSize = sizeof(WNDCLASSEX);
 
-    wcex.style          = CS_HREDRAW | CS_VREDRAW;
-    wcex.lpfnWndProc    = WndProc;
-    wcex.cbClsExtra     = 0;
-    wcex.cbWndExtra     = 0;
-    wcex.hInstance      = hInstance;
-    wcex.hIcon          = LoadIcon(hInstance, MAKEINTRESOURCE(IDI_MFCDEMO));
-    wcex.hCursor        = LoadCursor(nullptr, IDC_ARROW);
-    wcex.hbrBackground  = (HBRUSH)(COLOR_WINDOW+1);
-    wcex.lpszMenuName   = MAKEINTRESOURCEW(IDC_MFCDEMO);
-    wcex.lpszClassName  = szWindowClass;
-    wcex.hIconSm        = LoadIcon(wcex.hInstance, MAKEINTRESOURCE(IDI_SMALL));
+    wcex.style = CS_HREDRAW | CS_VREDRAW;
+    wcex.lpfnWndProc = WndProc;
+    wcex.cbClsExtra = 0;
+    wcex.cbWndExtra = 0;
+    wcex.hInstance = hInstance;
+    wcex.hIcon = LoadIcon(hInstance, MAKEINTRESOURCE(IDI_MFCDEMO));
+    wcex.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    wcex.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wcex.lpszMenuName = MAKEINTRESOURCEW(IDC_MFCDEMO);
+    wcex.lpszClassName = szWindowClass;
+    wcex.hIconSm = LoadIcon(wcex.hInstance, MAKEINTRESOURCE(IDI_SMALL));
 
     return RegisterClassExW(&wcex);
 }
 
-//
-//   函数: InitInstance(HINSTANCE, int)
-//
-//   目标: 保存实例句柄并创建主窗口
-//
-//   注释:
-//
-//        在此函数中，我们在全局变量中保存实例句柄并
-//        创建和显示主程序窗口。
-//
 BOOL InitInstance(HINSTANCE hInstance, int nCmdShow)
 {
-   hInst = hInstance; // 将实例句柄存储在全局变量中
+    hInst = hInstance;
 
-   HWND hWnd = CreateWindowW(szWindowClass, szTitle, WS_OVERLAPPEDWINDOW,
-      CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, nullptr, nullptr, hInstance, nullptr);
+    HWND hWnd = CreateWindowW(szWindowClass, szTitle, WS_OVERLAPPEDWINDOW,
+        CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, nullptr, nullptr, hInstance, nullptr);
 
-   if (!hWnd)
-   {
-      return FALSE;
-   }
+    if (!hWnd)
+    {
+        return FALSE;
+    }
 
-   ShowWindow(hWnd, nCmdShow);
-   UpdateWindow(hWnd);
+    ShowWindow(hWnd, nCmdShow);
+    UpdateWindow(hWnd);
 
-   return TRUE;
+    return TRUE;
 }
 
-//
-//  函数: WndProc(HWND, UINT, WPARAM, LPARAM)
-//
-//  目标: 处理主窗口的消息。
-//
-//  WM_COMMAND  - 处理应用程序菜单
-//  WM_PAINT    - 绘制主窗口
-//  WM_DESTROY  - 发送退出消息并返回
-//
-//
 LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
     switch (message)
     {
     case WM_COMMAND:
+    {
+        int wmId = LOWORD(wParam);
+        switch (wmId)
         {
-            int wmId = LOWORD(wParam);
-            // 分析菜单选择:
-            switch (wmId)
-            {
-            case IDM_ABOUT:
-                DialogBox(hInst, MAKEINTRESOURCE(IDD_ABOUTBOX), hWnd, About);
-                break;
-            case IDM_EXIT:
-                DestroyWindow(hWnd);
-                break;
-            default:
-                return DefWindowProc(hWnd, message, wParam, lParam);
-            }
+        case IDM_ABOUT:
+            DialogBox(hInst, MAKEINTRESOURCE(IDD_ABOUTBOX), hWnd, About);
+            break;
+        case IDM_EXIT:
+            DestroyWindow(hWnd);
+            break;
+        default:
+            return DefWindowProc(hWnd, message, wParam, lParam);
         }
-        break;
+    }
+    break;
     case WM_PAINT:
-        {
-            PAINTSTRUCT ps;
-            HDC hdc = BeginPaint(hWnd, &ps);
-            // TODO: 在此处添加使用 hdc 的任何绘图代码...
-            EndPaint(hWnd, &ps);
-        }
-        break;
+    {
+        PAINTSTRUCT ps;
+        HDC hdc = BeginPaint(hWnd, &ps);
+        EndPaint(hWnd, &ps);
+    }
+    break;
     case WM_DESTROY:
         PostQuitMessage(0);
         break;
@@ -159,7 +135,6 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
     return 0;
 }
 
-// “关于”框的消息处理程序。
 INT_PTR CALLBACK About(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
 {
     UNREFERENCED_PARAMETER(lParam);
@@ -177,4 +152,331 @@ INT_PTR CALLBACK About(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
         break;
     }
     return (INT_PTR)FALSE;
+}
+
+INT_PTR CALLBACK WordEditorDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    switch (message)
+    {
+    case WM_INITDIALOG:
+    {
+        g_hRichEdit = GetDlgItem(hDlg, IDC_RICHEDIT);
+        g_hFontCombo = GetDlgItem(hDlg, IDC_FONT_COMBO);
+        g_hSizeCombo = GetDlgItem(hDlg, IDC_SIZE_COMBO);
+        g_hColorButton = GetDlgItem(hDlg, IDC_COLOR_BUTTON);
+
+        InitFontCombo(g_hFontCombo);
+        InitSizeCombo(g_hSizeCombo);
+
+        SendMessage(g_hRichEdit, EM_SETOPTIONS, ECO_AUTOWORDSELECTION, ECO_AUTOWORDSELECTION);
+        SendMessage(g_hRichEdit, EM_SETOPTIONS, ECO_NOHIDESEL, ECO_NOHIDESEL);
+
+        WCHAR szFontName[LF_FACESIZE] = { 0 };
+        int nSize = 0;
+        COLORREF crColor = RGB(0, 0, 0);
+        GetCurrentFontInfo(g_hRichEdit, szFontName, &nSize, &crColor);
+
+        int nIndex = SendMessage(g_hFontCombo, CB_FINDSTRINGEXACT, -1, (LPARAM)szFontName);
+        if (nIndex != CB_ERR)
+        {
+            SendMessage(g_hFontCombo, CB_SETCURSEL, nIndex, 0);
+        }
+
+        WCHAR szSize[32];
+        swprintf_s(szSize, L"%d", nSize);
+        nIndex = SendMessage(g_hSizeCombo, CB_FINDSTRINGEXACT, -1, (LPARAM)szSize);
+        if (nIndex != CB_ERR)
+        {
+            SendMessage(g_hSizeCombo, CB_SETCURSEL, nIndex, 0);
+        }
+
+        return (INT_PTR)TRUE;
+    }
+
+    case WM_COMMAND:
+    {
+        int wmId = LOWORD(wParam);
+        int wmEvent = HIWORD(wParam);
+
+        switch (wmId)
+        {
+        case IDC_FONT_COMBO:
+            if (wmEvent == CBN_SELCHANGE)
+            {
+                WCHAR szFontName[LF_FACESIZE] = { 0 };
+                int nSel = SendMessage(g_hFontCombo, CB_GETCURSEL, 0, 0);
+                if (nSel != CB_ERR)
+                {
+                    SendMessage(g_hFontCombo, CB_GETLBTEXT, nSel, (LPARAM)szFontName);
+
+                    WCHAR szSize[32] = { 0 };
+                    int nSizeSel = SendMessage(g_hSizeCombo, CB_GETCURSEL, 0, 0);
+                    int nSize = 12;
+                    if (nSizeSel != CB_ERR)
+                    {
+                        SendMessage(g_hSizeCombo, CB_GETLBTEXT, nSizeSel, (LPARAM)szSize);
+                        nSize = _wtoi(szSize);
+                    }
+
+                    COLORREF crColor = RGB(0, 0, 0);
+                    int nStart = 0, nEnd = 0;
+                    SendMessage(g_hRichEdit, EM_GETSEL, (WPARAM)&nStart, (LPARAM)&nEnd);
+                    if (nStart != nEnd)
+                    {
+                        CHARFORMAT2 cf = { 0 };
+                        cf.cbSize = sizeof(CHARFORMAT2);
+                        SendMessage(g_hRichEdit, EM_GETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
+                        if (cf.dwEffects & CFE_COLOR)
+                        {
+                            crColor = cf.crTextColor;
+                        }
+                    }
+
+                    SetRichEditFont(g_hRichEdit, szFontName, nSize, crColor);
+                }
+            }
+            break;
+
+        case IDC_SIZE_COMBO:
+            if (wmEvent == CBN_SELCHANGE)
+            {
+                WCHAR szSize[32] = { 0 };
+                int nSel = SendMessage(g_hSizeCombo, CB_GETCURSEL, 0, 0);
+                if (nSel != CB_ERR)
+                {
+                    SendMessage(g_hSizeCombo, CB_GETLBTEXT, nSel, (LPARAM)szSize);
+                    int nSize = _wtoi(szSize);
+
+                    WCHAR szFontName[LF_FACESIZE] = { 0 };
+                    int nFontSel = SendMessage(g_hFontCombo, CB_GETCURSEL, 0, 0);
+                    if (nFontSel != CB_ERR)
+                    {
+                        SendMessage(g_hFontCombo, CB_GETLBTEXT, nFontSel, (LPARAM)szFontName);
+                    }
+
+                    COLORREF crColor = RGB(0, 0, 0);
+                    int nStart = 0, nEnd = 0;
+                    SendMessage(g_hRichEdit, EM_GETSEL, (WPARAM)&nStart, (LPARAM)&nEnd);
+                    if (nStart != nEnd)
+                    {
+                        CHARFORMAT2 cf = { 0 };
+                        cf.cbSize = sizeof(CHARFORMAT2);
+                        SendMessage(g_hRichEdit, EM_GETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
+                        if (cf.dwEffects & CFE_COLOR)
+                        {
+                            crColor = cf.crTextColor;
+                        }
+                    }
+
+                    SetRichEditFont(g_hRichEdit, szFontName, nSize, crColor);
+                }
+            }
+            break;
+
+        case IDC_COLOR_BUTTON:
+        {
+            CHOOSECOLOR cc = { 0 };
+            cc.lStructSize = sizeof(CHOOSECOLOR);
+            cc.hwndOwner = hDlg;
+            cc.Flags = CC_FULLOPEN | CC_RGBINIT;
+
+            static COLORREF custColors[16] = { 0 };
+            cc.lpCustColors = custColors;
+
+            COLORREF crCurrent = RGB(0, 0, 0);
+            int nStart = 0, nEnd = 0;
+            SendMessage(g_hRichEdit, EM_GETSEL, (WPARAM)&nStart, (LPARAM)&nEnd);
+            if (nStart != nEnd)
+            {
+                CHARFORMAT2 cf = { 0 };
+                cf.cbSize = sizeof(CHARFORMAT2);
+                SendMessage(g_hRichEdit, EM_GETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
+                if (cf.dwEffects & CFE_COLOR)
+                {
+                    crCurrent = cf.crTextColor;
+                }
+            }
+            cc.rgbResult = crCurrent;
+
+            if (ChooseColor(&cc))
+            {
+                WCHAR szFontName[LF_FACESIZE] = { 0 };
+                int nSize = 12;
+
+                int nFontSel = SendMessage(g_hFontCombo, CB_GETCURSEL, 0, 0);
+                if (nFontSel != CB_ERR)
+                {
+                    SendMessage(g_hFontCombo, CB_GETLBTEXT, nFontSel, (LPARAM)szFontName);
+                }
+
+                WCHAR szSize[32] = { 0 };
+                int nSizeSel = SendMessage(g_hSizeCombo, CB_GETCURSEL, 0, 0);
+                if (nSizeSel != CB_ERR)
+                {
+                    SendMessage(g_hSizeCombo, CB_GETLBTEXT, nSizeSel, (LPARAM)szSize);
+                    nSize = _wtoi(szSize);
+                }
+
+                SetRichEditFont(g_hRichEdit, szFontName, nSize, cc.rgbResult);
+            }
+        }
+        break;
+
+        case IDC_SAVE_BUTTON:
+        {
+            OPENFILENAME ofn = { 0 };
+            WCHAR szFileName[MAX_PATH] = { 0 };
+
+            ofn.lStructSize = sizeof(OPENFILENAME);
+            ofn.hwndOwner = hDlg;
+            ofn.lpstrFile = szFileName;
+            ofn.nMaxFile = MAX_PATH;
+            ofn.lpstrFilter = L"Word文档 (*.doc)\0*.doc\0RTF文档 (*.rtf)\0*.rtf\0所有文件 (*.*)\0*.*\0";
+            ofn.nFilterIndex = 1;
+            ofn.lpstrFileTitle = NULL;
+            ofn.nMaxFileTitle = 0;
+            ofn.lpstrInitialDir = NULL;
+            ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_OVERWRITEPROMPT;
+
+            if (GetSaveFileName(&ofn))
+            {
+                if (SaveRichEditToRTF(g_hRichEdit, szFileName))
+                {
+                    MessageBox(hDlg, L"保存成功！", L"提示", MB_OK | MB_ICONINFORMATION);
+                }
+                else
+                {
+                    MessageBox(hDlg, L"保存失败！", L"错误", MB_OK | MB_ICONERROR);
+                }
+            }
+        }
+        break;
+
+        case IDCANCEL:
+            EndDialog(hDlg, IDCANCEL);
+            return (INT_PTR)TRUE;
+        }
+    }
+    break;
+
+    default:
+        return (INT_PTR)FALSE;
+    }
+    return (INT_PTR)FALSE;
+}
+
+void InitFontCombo(HWND hCombo)
+{
+    HDC hDC = GetDC(NULL);
+    LOGFONT lf = { 0 };
+    lf.lfCharSet = DEFAULT_CHARSET;
+    EnumFontFamiliesEx(hDC, &lf, (FONTENUMPROC)EnumFontsCallback, (LPARAM)hCombo, 0);
+    ReleaseDC(NULL, hDC);
+}
+
+void InitSizeCombo(HWND hCombo)
+{
+    int sizes[] = { 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72 };
+    for (int i = 0; i < sizeof(sizes) / sizeof(int); i++)
+    {
+        WCHAR szSize[32];
+        swprintf_s(szSize, L"%d", sizes[i]);
+        SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)szSize);
+    }
+    SendMessage(hCombo, CB_SETCURSEL, 4, 0);
+}
+
+void SetRichEditFont(HWND hRichEdit, LPCWSTR lpszFontName, int nSize, COLORREF crColor)
+{
+    CHARFORMAT2 cf = { 0 };
+    cf.cbSize = sizeof(CHARFORMAT2);
+    cf.dwMask = CFM_FACE | CFM_SIZE | CFM_COLOR;
+    cf.yHeight = nSize * 20;
+    wcscpy_s(cf.szFaceName, lpszFontName);
+    cf.crTextColor = crColor;
+
+    SendMessage(hRichEdit, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
+}
+
+void GetCurrentFontInfo(HWND hRichEdit, WCHAR* szFontName, int* pnSize, COLORREF* pcrColor)
+{
+    CHARFORMAT2 cf = { 0 };
+    cf.cbSize = sizeof(CHARFORMAT2);
+    SendMessage(hRichEdit, EM_GETCHARFORMAT, SCF_DEFAULT, (LPARAM)&cf);
+
+    if (cf.dwMask & CFM_FACE)
+    {
+        wcscpy_s(szFontName, LF_FACESIZE, cf.szFaceName);
+    }
+    else
+    {
+        wcscpy_s(szFontName, LF_FACESIZE, L"微软雅黑");
+    }
+
+    if (cf.dwMask & CFM_SIZE)
+    {
+        *pnSize = cf.yHeight / 20;
+    }
+    else
+    {
+        *pnSize = 12;
+    }
+
+    if (cf.dwMask & CFM_COLOR)
+    {
+        *pcrColor = cf.crTextColor;
+    }
+    else
+    {
+        *pcrColor = RGB(0, 0, 0);
+    }
+}
+
+BOOL SaveRichEditToRTF(HWND hRichEdit, LPCWSTR lpszFileName)
+{
+    DWORD dwTextLength = SendMessage(hRichEdit, WM_GETTEXTLENGTH, 0, 0);
+    if (dwTextLength == 0)
+    {
+        return FALSE;
+    }
+
+    DWORD dwRTFLength = SendMessage(hRichEdit, EM_GETTEXTRANGE, 0, 0);
+    if (dwRTFLength == 0)
+    {
+        return FALSE;
+    }
+
+    LPSTR lpRTF = new char[dwRTFLength + 1];
+    if (lpRTF == NULL)
+    {
+        return FALSE;
+    }
+
+    TEXTRANGE tr = { 0 };
+    tr.chrg.cpMin = 0;
+    tr.chrg.cpMax = -1;
+    tr.lpstrText = lpRTF;
+
+    SendMessage(hRichEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr);
+
+    HANDLE hFile = CreateFile(lpszFileName, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (hFile == INVALID_HANDLE_VALUE)
+    {
+        delete[] lpRTF;
+        return FALSE;
+    }
+
+    DWORD dwWritten = 0;
+    WriteFile(hFile, lpRTF, dwRTFLength, &dwWritten, NULL);
+    CloseHandle(hFile);
+
+    delete[] lpRTF;
+    return (dwWritten == dwRTFLength);
+}
+
+int CALLBACK EnumFontsCallback(ENUMLOGFONTEX* lpelfe, NEWTEXTMETRICEX* lpntme, DWORD FontType, LPARAM lParam)
+{
+    HWND hCombo = (HWND)lParam;
+    SendMessage(hCombo, CB_ADDSTRING, 0, (LPARAM)lpelfe->elfLogFont.lfFaceName);
+    return 1;
 }
