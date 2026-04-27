@@ -5,6 +5,9 @@
 #include "mfc_demo.h"
 #include <Richedit.h>
 #include <Commdlg.h>
+#include <tchar.h>
+
+#define CFE_COLOR 0x40000000
 
 #define MAX_LOADSTRING 100
 
@@ -176,7 +179,7 @@ INT_PTR CALLBACK WordEditorDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARA
         COLORREF crColor = RGB(0, 0, 0);
         GetCurrentFontInfo(g_hRichEdit, szFontName, &nSize, &crColor);
 
-        int nIndex = SendMessage(g_hFontCombo, CB_FINDSTRINGEXACT, -1, (LPARAM)szFontName);
+        int nIndex = (int)SendMessage(g_hFontCombo, CB_FINDSTRINGEXACT, -1, (LPARAM)szFontName);
         if (nIndex != CB_ERR)
         {
             SendMessage(g_hFontCombo, CB_SETCURSEL, nIndex, 0);
@@ -184,7 +187,7 @@ INT_PTR CALLBACK WordEditorDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARA
 
         WCHAR szSize[32];
         swprintf_s(szSize, L"%d", nSize);
-        nIndex = SendMessage(g_hSizeCombo, CB_FINDSTRINGEXACT, -1, (LPARAM)szSize);
+        nIndex = (int)SendMessage(g_hSizeCombo, CB_FINDSTRINGEXACT, -1, (LPARAM)szSize);
         if (nIndex != CB_ERR)
         {
             SendMessage(g_hSizeCombo, CB_SETCURSEL, nIndex, 0);
@@ -210,7 +213,7 @@ INT_PTR CALLBACK WordEditorDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARA
                     SendMessage(g_hFontCombo, CB_GETLBTEXT, nSel, (LPARAM)szFontName);
 
                     WCHAR szSize[32] = { 0 };
-                    int nSizeSel = SendMessage(g_hSizeCombo, CB_GETCURSEL, 0, 0);
+                    int nSizeSel = (int)SendMessage(g_hSizeCombo, CB_GETCURSEL, 0, 0);
                     int nSize = 12;
                     if (nSizeSel != CB_ERR)
                     {
@@ -223,7 +226,8 @@ INT_PTR CALLBACK WordEditorDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARA
                     SendMessage(g_hRichEdit, EM_GETSEL, (WPARAM)&nStart, (LPARAM)&nEnd);
                     if (nStart != nEnd)
                     {
-                        CHARFORMAT2 cf = { 0 };
+                        CHARFORMAT2 cf;
+                        ZeroMemory(&cf, sizeof(cf));
                         cf.cbSize = sizeof(CHARFORMAT2);
                         SendMessage(g_hRichEdit, EM_GETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
                         if (cf.dwEffects & CFE_COLOR)
@@ -241,14 +245,14 @@ INT_PTR CALLBACK WordEditorDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARA
             if (wmEvent == CBN_SELCHANGE)
             {
                 WCHAR szSize[32] = { 0 };
-                int nSel = SendMessage(g_hSizeCombo, CB_GETCURSEL, 0, 0);
+                int nSel = (int)SendMessage(g_hSizeCombo, CB_GETCURSEL, 0, 0);
                 if (nSel != CB_ERR)
                 {
                     SendMessage(g_hSizeCombo, CB_GETLBTEXT, nSel, (LPARAM)szSize);
                     int nSize = _wtoi(szSize);
 
                     WCHAR szFontName[LF_FACESIZE] = { 0 };
-                    int nFontSel = SendMessage(g_hFontCombo, CB_GETCURSEL, 0, 0);
+                    int nFontSel = (int)SendMessage(g_hFontCombo, CB_GETCURSEL, 0, 0);
                     if (nFontSel != CB_ERR)
                     {
                         SendMessage(g_hFontCombo, CB_GETLBTEXT, nFontSel, (LPARAM)szFontName);
@@ -259,7 +263,8 @@ INT_PTR CALLBACK WordEditorDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARA
                     SendMessage(g_hRichEdit, EM_GETSEL, (WPARAM)&nStart, (LPARAM)&nEnd);
                     if (nStart != nEnd)
                     {
-                        CHARFORMAT2 cf = { 0 };
+                        CHARFORMAT2 cf;
+                        ZeroMemory(&cf, sizeof(cf));
                         cf.cbSize = sizeof(CHARFORMAT2);
                         SendMessage(g_hRichEdit, EM_GETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
                         if (cf.dwEffects & CFE_COLOR)
@@ -288,7 +293,8 @@ INT_PTR CALLBACK WordEditorDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARA
             SendMessage(g_hRichEdit, EM_GETSEL, (WPARAM)&nStart, (LPARAM)&nEnd);
             if (nStart != nEnd)
             {
-                CHARFORMAT2 cf = { 0 };
+                CHARFORMAT2 cf;
+                ZeroMemory(&cf, sizeof(cf));
                 cf.cbSize = sizeof(CHARFORMAT2);
                 SendMessage(g_hRichEdit, EM_GETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
                 if (cf.dwEffects & CFE_COLOR)
@@ -324,7 +330,8 @@ INT_PTR CALLBACK WordEditorDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARA
 
         case IDC_SAVE_BUTTON:
         {
-            OPENFILENAME ofn = { 0 };
+            OPENFILENAME ofn;
+            ZeroMemory(&ofn, sizeof(ofn));
             WCHAR szFileName[MAX_PATH] = { 0 };
 
             ofn.lStructSize = sizeof(OPENFILENAME);
@@ -336,7 +343,7 @@ INT_PTR CALLBACK WordEditorDlgProc(HWND hDlg, UINT message, WPARAM wParam, LPARA
             ofn.lpstrFileTitle = NULL;
             ofn.nMaxFileTitle = 0;
             ofn.lpstrInitialDir = NULL;
-            ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_OVERWRITEPROMPT;
+            ofn.Flags = OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT;
 
             if (GetSaveFileName(&ofn))
             {
@@ -388,7 +395,8 @@ void InitSizeCombo(HWND hCombo)
 
 void SetRichEditFont(HWND hRichEdit, LPCWSTR lpszFontName, int nSize, COLORREF crColor)
 {
-    CHARFORMAT2 cf = { 0 };
+    CHARFORMAT2 cf;
+    ZeroMemory(&cf, sizeof(cf));
     cf.cbSize = sizeof(CHARFORMAT2);
     cf.dwMask = CFM_FACE | CFM_SIZE | CFM_COLOR;
     cf.yHeight = nSize * 20;
@@ -400,7 +408,8 @@ void SetRichEditFont(HWND hRichEdit, LPCWSTR lpszFontName, int nSize, COLORREF c
 
 void GetCurrentFontInfo(HWND hRichEdit, WCHAR* szFontName, int* pnSize, COLORREF* pcrColor)
 {
-    CHARFORMAT2 cf = { 0 };
+    CHARFORMAT2 cf;
+    ZeroMemory(&cf, sizeof(cf));
     cf.cbSize = sizeof(CHARFORMAT2);
     SendMessage(hRichEdit, EM_GETCHARFORMAT, SCF_DEFAULT, (LPARAM)&cf);
 
@@ -434,25 +443,26 @@ void GetCurrentFontInfo(HWND hRichEdit, WCHAR* szFontName, int* pnSize, COLORREF
 
 BOOL SaveRichEditToRTF(HWND hRichEdit, LPCWSTR lpszFileName)
 {
-    DWORD dwTextLength = SendMessage(hRichEdit, WM_GETTEXTLENGTH, 0, 0);
+    DWORD dwTextLength = (DWORD)SendMessage(hRichEdit, WM_GETTEXTLENGTH, 0, 0);
     if (dwTextLength == 0)
     {
         return FALSE;
     }
 
-    DWORD dwRTFLength = SendMessage(hRichEdit, EM_GETTEXTRANGE, 0, 0);
+    DWORD dwRTFLength = (DWORD)SendMessage(hRichEdit, EM_GETTEXTRANGE, 0, 0);
     if (dwRTFLength == 0)
     {
         return FALSE;
     }
 
-    LPSTR lpRTF = new char[dwRTFLength + 1];
+    LPTSTR lpRTF = new TCHAR[dwRTFLength + 1];
     if (lpRTF == NULL)
     {
         return FALSE;
     }
 
-    TEXTRANGE tr = { 0 };
+    TEXTRANGE tr;
+    ZeroMemory(&tr, sizeof(tr));
     tr.chrg.cpMin = 0;
     tr.chrg.cpMax = -1;
     tr.lpstrText = lpRTF;
@@ -467,11 +477,11 @@ BOOL SaveRichEditToRTF(HWND hRichEdit, LPCWSTR lpszFileName)
     }
 
     DWORD dwWritten = 0;
-    WriteFile(hFile, lpRTF, dwRTFLength, &dwWritten, NULL);
+    WriteFile(hFile, lpRTF, dwRTFLength * sizeof(TCHAR), &dwWritten, NULL);
     CloseHandle(hFile);
 
     delete[] lpRTF;
-    return (dwWritten == dwRTFLength);
+    return (dwWritten == dwRTFLength * sizeof(TCHAR));
 }
 
 int CALLBACK EnumFontsCallback(ENUMLOGFONTEX* lpelfe, NEWTEXTMETRICEX* lpntme, DWORD FontType, LPARAM lParam)
