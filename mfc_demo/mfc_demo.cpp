@@ -443,32 +443,35 @@ void GetCurrentFontInfo(HWND hRichEdit, WCHAR* szFontName, int* pnSize, COLORREF
 
 BOOL SaveRichEditToRTF(HWND hRichEdit, LPCWSTR lpszFileName)
 {
-    DWORD dwTextLength = (DWORD)SendMessage(hRichEdit, WM_GETTEXTLENGTH, 0, 0);
-    if (dwTextLength == 0)
-    {
-        return FALSE;
-    }
-
+    // 先获取所需的缓冲区大小
     DWORD dwRTFLength = (DWORD)SendMessage(hRichEdit, EM_GETTEXTRANGE, 0, 0);
     if (dwRTFLength == 0)
     {
         return FALSE;
     }
 
+    // 分配足够大的缓冲区
     LPTSTR lpRTF = new TCHAR[dwRTFLength + 1];
     if (lpRTF == NULL)
     {
         return FALSE;
     }
 
+    // 获取RTF内容
     TEXTRANGE tr;
     ZeroMemory(&tr, sizeof(tr));
     tr.chrg.cpMin = 0;
     tr.chrg.cpMax = -1;
     tr.lpstrText = lpRTF;
 
-    SendMessage(hRichEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr);
+    dwRTFLength = (DWORD)SendMessage(hRichEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr);
+    if (dwRTFLength == 0)
+    {
+        delete[] lpRTF;
+        return FALSE;
+    }
 
+    // 创建或打开文件
     HANDLE hFile = CreateFile(lpszFileName, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (hFile == INVALID_HANDLE_VALUE)
     {
@@ -476,12 +479,16 @@ BOOL SaveRichEditToRTF(HWND hRichEdit, LPCWSTR lpszFileName)
         return FALSE;
     }
 
+    // 写入文件
     DWORD dwWritten = 0;
-    WriteFile(hFile, lpRTF, dwRTFLength * sizeof(TCHAR), &dwWritten, NULL);
+    BOOL bSuccess = WriteFile(hFile, lpRTF, dwRTFLength * sizeof(TCHAR), &dwWritten, NULL);
     CloseHandle(hFile);
 
+    // 清理内存
     delete[] lpRTF;
-    return (dwWritten == dwRTFLength * sizeof(TCHAR));
+
+    // 检查写入是否成功
+    return bSuccess && (dwWritten == dwRTFLength * sizeof(TCHAR));
 }
 
 int CALLBACK EnumFontsCallback(ENUMLOGFONTEX* lpelfe, NEWTEXTMETRICEX* lpntme, DWORD FontType, LPARAM lParam)
